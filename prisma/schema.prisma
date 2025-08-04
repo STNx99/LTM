@@ -1,0 +1,157 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  phone     String?
+  role      String   @default("ATHLETE") // ATHLETE, COACH, ADMIN
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  registrations Registration[]
+  coachTeams    Team[]        @relation("CoachTeams")
+  playerTeams   TeamMember[]
+  matches       MatchParticipant[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Event {
+  id                    String   @id @default(cuid())
+  name                  String
+  description           String?
+  sport                 String
+  startDate             DateTime
+  endDate               DateTime
+  location              String
+  timeSlot              String?
+  registrationStartDate DateTime?
+  registrationEndDate   DateTime?
+  maxTeams              Int?
+  maxPlayers            Int?
+  maxCoaches            Int?
+  maxTeamMembers        Int?
+  status                String   @default("UPCOMING") // UPCOMING, ONGOING, COMPLETED, CANCELLED
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // Relations
+  registrations Registration[]
+  matches       Match[]
+
+  @@map("events")
+}
+
+model Team {
+  id              String   @id @default(cuid())
+  name            String
+  coachId         String
+  expectedMembers Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  coach         User           @relation("CoachTeams", fields: [coachId], references: [id])
+  members       TeamMember[]
+  registrations Registration[]
+  matches       MatchParticipant[]
+
+  @@map("teams")
+}
+
+model TeamMember {
+  id           String   @id @default(cuid())
+  teamId       String
+  playerId     String
+  position     String?
+  jerseyNumber String?
+  joinedAt     DateTime @default(now())
+
+  // Relations
+  team   Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player User @relation(fields: [playerId], references: [id])
+
+  @@unique([teamId, playerId])
+  @@map("team_members")
+}
+
+model Registration {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String?
+  teamId    String?
+  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  event Event @relation(fields: [eventId], references: [id])
+  user  User? @relation(fields: [userId], references: [id])
+  team  Team? @relation(fields: [teamId], references: [id])
+
+  @@map("registrations")
+}
+
+model Match {
+  id          String   @id @default(cuid())
+  eventId     String
+  name        String
+  round       String?
+  scheduledAt DateTime
+  location    String?
+  status      String   @default("SCHEDULED") // SCHEDULED, ONGOING, COMPLETED, CANCELLED
+  result      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  event        Event              @relation(fields: [eventId], references: [id])
+  participants MatchParticipant[]
+
+  @@map("matches")
+}
+
+model MatchParticipant {
+  id      String @id @default(cuid())
+  matchId String
+  userId  String?
+  teamId  String?
+  score   Int?
+
+  // Relations
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id])
+  team  Team? @relation(fields: [teamId], references: [id])
+
+  @@map("match_participants")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   // REGISTRATION_CONFIRMATION, SCHEDULE_UPDATE, MATCH_RESULT, GENERAL
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
